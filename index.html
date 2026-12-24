@@ -215,6 +215,8 @@ body.ap-open .focusbar{bottom:calc(170px + var(--safe-bot))}
 .qstatus.ok{background:#2C7A4B;color:#fff}
 .qbig{font-size:2.4em;font-weight:700;color:var(--accent)}
 /* brand */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.tiles .card{margin:0;text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:64px}
 .brandcard{display:flex;align-items:center;gap:16px;background:var(--accent-soft);margin-bottom:10px}
 .sharehome{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
 .sharehome svg{width:22px;height:22px}
@@ -736,6 +738,7 @@ function go(view, arg) {
   if (view === 'tracker') renderTracker(arg || {});
   if (view === 'rtracker') renderRTracker(arg || {});
   if (view === 'qibla') renderQibla(arg || {});
+  if (view === 'dua') { selectTab('prayer'); renderDua(); }
   const hash = view === 'reader' ? (arg.surah ? 'surah-' + arg.surah : 'para-' + arg.juz) : view === 'book' ? 'bukhari-' + arg.n : view;
   try { history.replaceState(null, '', '#' + hash); } catch (e) {}
 }
@@ -789,11 +792,22 @@ function mhEntry() {
   if (mh && mh.start) { const d = Math.min(30, ymdDiff(mh.start, ymdLocal()) + 1); const done = mhScore((mh.days || {})[ymdLocal()]) > 0; sub = `Day ${d} of 30 · ${done ? 'today done ✓' : 'fill in today'}`; }
   return `<button class="card continue mhentry" data-go-tracker><span><b>📝 Daily check · <span class="bn">আত্মসমালোচনা</span></b><br><span class="muted">${sub}</span></span><span style="font-size:1.6em">›</span></button>`;
 }
+function homeTiles() {
+  const dark = S.theme === 'dark';
+  return `<div class="tiles">
+    <button class="card" data-go="prayer"><b>Prayer times</b><br><span class="bn">নামাজের সময়</span></button>
+    <button class="card" data-go="qibla"><b>Qibla</b><br><span class="bn">কিবলা</span></button>
+    <button class="card" data-go="ramadan"><b>Ramadan &amp; Zakat</b><br><span class="bn">রমজান ও যাকাত</span></button>
+    <button class="card" data-go="dua"><b>Duas</b><br><span class="bn">দোয়া ও নামাজের গুরুত্ব</span></button>
+    <button class="card" data-go-tracker><b>Daily check</b><br><span class="bn">আত্মসমালোচনা</span></button>
+    <button class="card" data-darktoggle><b>${dark ? 'Light mode' : 'Dark mode'}</b><br><span class="bn">${dark ? 'উজ্জ্বল রং' : 'গাঢ় রং'}</span></button>
+  </div>`;
+}
 async function renderList() {
   setTop({ title: 'Quran · <span class="bn">কুরআন</span>', sub: '১১৪ সূরা · ৩০ পারা · আরবি ও বাংলা অনুবাদ' });
   const last = store.get('last', null);
   const tab = store.get('qtab', 'surah');
-  let h = `<div class="card brandcard"><img src="icon-192.png" alt="Iqra logo" width="76" height="76"><div><div class="bname">Iqra</div><div class="muted">Quran &amp; Sunnah<br><span class="bn">কুরআন ও সুন্নাহ</span></div><a href="#settings" data-about style="font-size:.85em;color:var(--accent);font-weight:600">About Iqra · <span class="bn">আমাদের কথা</span></a></div></div><button class="btn sharehome" data-share="app" aria-label="Share the Iqra app">${SHARE_ICON}<span>Share Iqra · <span class="bn">অ্যাপ শেয়ার করুন</span></span></button>${mhEntry()}`;
+  let h = `<div class="card brandcard"><img src="icon-192.png" alt="Iqra logo" width="76" height="76"><div><div class="bname">Iqra</div><div class="muted">Quran &amp; Sunnah<br><span class="bn">কুরআন ও সুন্নাহ</span></div><a href="#settings" data-about style="font-size:.85em;color:var(--accent);font-weight:600">About Iqra · <span class="bn">আমাদের কথা</span></a></div></div><button class="btn sharehome" data-share="app" aria-label="Share the Iqra app">${SHARE_ICON}<span>Share Iqra · <span class="bn">অ্যাপ শেয়ার করুন</span></span></button>${mhEntry()}${homeTiles()}`;
   if (last) {
     const label = last.surah ? `Surah ${last.s}. ${esc(SURAHS[last.s - 1].en)} · <span class="bn">${esc(SURAHS[last.s - 1].bn)}</span>` : `Para ${last.juz} · <span class="bn">পারা ${bnNum(last.juz)}</span>`;
     h += `<button class="card continue" id="cont"><span><b>Continue reading</b> · <span class="bn">পড়া চালিয়ে যান</span><br>${label}<br><span class="muted">Ayah ${last.s}:${last.a}</span></span><span style="font-size:1.6em">›</span></button>`;
@@ -803,6 +817,8 @@ async function renderList() {
     <div id="ql"></div>`;
   $('#view').innerHTML = h;
   $('#view').querySelector('[data-go-tracker]').onclick = () => go('tracker');
+  $('#view').querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  $('#view').querySelector('[data-darktoggle]').onclick = () => { S.theme = S.theme === 'dark' ? 'cream' : 'dark'; save(); applySettings(); renderList(); };
   if (last) $('#cont').onclick = () => go('reader', last.surah ? { surah: last.surah, id: last.id } : { juz: last.juz, id: last.id });
   const have = new Set(await DB.keys());
   const draw = () => {
@@ -1087,6 +1103,19 @@ function fmt(date, tz) {
 function addDays({ y, m, d }, n) { const t = new Date(Date.UTC(y, m - 1, d + n)); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }; }
 let prayerTimer = null;
 
+function renderDua() {
+  setTop({ title: 'Duas · <span class="bn">দোয়া</span>', sub: 'কুরআন থেকে' });
+  const item = (ar, bn, en) => `<div class="card"><p class="ar" dir="rtl" style="font-family:var(--ar-font);font-size:1.5em;line-height:2;margin:0 0 8px">${ar}</p><p class="bn" style="margin:0 0 6px">${bn}</p><p class="muted" style="margin:0">${en}</p></div>`;
+  $('#view').innerHTML = `
+    <h2>Why prayer matters · <span class="bn">নামাজের গুরুত্ব</span></h2>
+    ${item('إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا', 'নিশ্চয়ই সালাত মুমিনদের উপর নির্ধারিত সময়ে ফরজ।', 'Indeed, prayer has been decreed upon the believers a decree of specified times. (Quran 4:103)')}
+    ${item('إِنَّ الصَّلَاةَ تَنْهَىٰ عَنِ الْفَحْشَاءِ وَالْمُنكَرِ', 'নিশ্চয়ই সালাত অশ্লীল ও মন্দ কাজ থেকে বিরত রাখে।', 'Indeed, prayer prohibits immorality and wrongdoing. (Quran 29:45)')}
+    <h2>Duas from the Quran · <span class="bn">কুরআনের দোয়া</span></h2>
+    ${item('رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ', 'হে আমাদের রব, আমাদের দুনিয়াতে কল্যাণ দিন, আখিরাতেও কল্যাণ দিন এবং জাহান্নামের আযাব থেকে রক্ষা করুন।', 'Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire. (2:201)')}
+    ${item('رَبِّ زِدْنِي عِلْمًا', 'হে আমার রব, আমার জ্ঞান বৃদ্ধি করুন।', 'My Lord, increase me in knowledge. (20:114)')}
+    ${item('رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً', 'হে আমাদের রব, হিদায়াত দেওয়ার পর আমাদের অন্তর বিচ্যুত করবেন না, আর আপনার পক্ষ থেকে আমাদের রহমত দান করুন।', 'Our Lord, let not our hearts deviate after You have guided us, and grant us mercy from Yourself. (3:8)')}
+    <p class="muted" style="font-size:.85em">Check translations against a trusted source before sharing. · <span class="bn">শেয়ার করার আগে বিশ্বস্ত উৎস থেকে অনুবাদ যাচাই করুন।</span></p>`;
+}
 function renderPrayer() {
   setTop({ title: 'Prayer times · <span class="bn">নামাজের সময়</span>', sub: '' });
   const place = currentPlace(), o = opts(place), tz = place.tz;
@@ -2140,13 +2169,27 @@ window.addEventListener('touchstart', e => { if (S.ruler && state.view === 'read
 window.addEventListener('mousemove', e => { if (S.ruler && state.view === 'reader') moveRuler(e.clientY); });
 
 applySettings();
+if (!store.get('welcomed', false)) {
+  const w = document.createElement('div');
+  w.setAttribute('style', 'position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;overflow:auto');
+  w.innerHTML = `<div style="max-width:420px">
+    <img src="icon-192.png" alt="Iqra logo" width="96" height="96" style="border-radius:22px">
+    <h2 style="margin:12px 0 8px">Iqra · <span class="bn">ইকরা</span></h2>
+    <p>The Quran in Arabic and Bangla, audio with word highlighting, prayer times, Qibla and a Ramadan guide.</p>
+    <p class="bn">আরবি ও বাংলায় কুরআন, শব্দ হাইলাইট সহ অডিও, নামাজের সময়, কিবলা ও রমজান গাইড।</p>
+    <p class="muted" style="font-size:.9em">Free, with no ads and no data collected.<br><span class="bn">বিনামূল্যে, কোনো বিজ্ঞাপন ও তথ্য সংগ্রহ ছাড়া।</span></p>
+    <button class="btn" id="welcomeGo" style="margin-top:12px;width:100%">Start · <span class="bn">শুরু করুন</span></button>
+  </div>`;
+  document.body.appendChild(w);
+  document.getElementById('welcomeGo').onclick = () => { store.set('welcomed', true); w.remove(); };
+}
 (function start() {
   const h = location.hash.slice(1);
   const m = h.match(/^para-(\d+)$/);
   if (m && +m[1] >= 1 && +m[1] <= 30) go('reader', { juz: +m[1] });
   else if (/^surah-\d+$/.test(h) && +h.split('-')[1] >= 1 && +h.split('-')[1] <= 114) go('reader', { surah: +h.split('-')[1] });
   else if (/^bukhari-\d+$/.test(h)) go('book', { n: +h.split('-')[1] });
-  else if (['prayer', 'settings', 'hadith', 'ramadan', 'tracker', 'rtracker', 'qibla'].includes(h)) go(h);
+  else if (['prayer', 'settings', 'hadith', 'ramadan', 'tracker', 'rtracker', 'qibla', 'dua'].includes(h)) go(h);
   else go('quran');
 })();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
